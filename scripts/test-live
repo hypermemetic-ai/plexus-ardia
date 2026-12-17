@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Linux only. Run the release browser and Axon inside a disposable private
+# display, process namespace, network namespace and home.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+cd "$root"
+xvfb=${XVFB_BIN:-$(command -v Xvfb || true)}
+if [[ -z "$xvfb" ]]; then xvfb="$root/target/test-tools/Xvfb"; fi
+axon=${AXON_BIN:-$(command -v axon || true)}
+for bin in "$xvfb" "$axon" target/release/plexus-ardia target/ardia/bin/ardia; do
+    if [[ ! -x "$bin" ]]; then
+        echo "Need Xvfb, Axon, a release build and scripts/fetch-ardia. See README.md." >&2
+        exit 1
+    fi
+done
+scratch=$(mktemp -d)
+trap 'rm -r -- "$scratch"' EXIT
+uid=$(id -u)
+gid=$(id -g)
+printf 'test:x:%s:%s:Test:/home/test:/bin/bash\nroot:x:0:0::/root:/bin/bash\n' "$uid" "$gid" > "$scratch/passwd"
+printf 'test:x:%s:\nroot:x:0:\n' "$gid" > "$scratch/group"
+echo '127.0.0.1 localhost' > "$scratch/hosts"
+
+timeout 100 bwrap --unshare-all --new-session --die-with-parent --cap-drop ALL \
+    --ro-bind /usr /usr --symlink usr/lib64 /lib64 --symlink usr/lib /lib \
+    --symlink usr/bin /bin --symlink usr/sbin /sbin --dev /dev --tmpfs /dev/shm \
+    --proc /proc --ro-bind /sys /sys --dir /tmp --dir /var/tmp --dir /var/cache \
+    --dir /run --dir /home/test --dir /etc --ro-bind /etc/fonts /etc/fonts \
+    --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache --ro-bind-try /etc/pki /etc/pki \
+    --ro-bind-try /etc/nsswitch.conf /etc/nsswitch.conf \
+    --ro-bind-try /etc/crypto-policies /etc/crypto-policies \
+    --ro-bind "$scratch/passwd" /etc/passwd --ro-bind "$scratch/group" /etc/group \
+    --ro-bind "$scratch/hosts" /etc/hosts \
+    --ro-bind "$root/target/release/plexus-ardia" /opt/bin/plexus-ardia \
+    --ro-bind "$root/target/ardia" /opt/ardia \
+    --ro-bind "$(readlink -f "$xvfb")" /opt/bin/Xvfb \
+    --ro-bind "$(readlink -f "$axon")" /opt/bin/axon \
+    --ro-bind "$root/tests/live.py" /opt/live.py \
+    --clearenv --setenv PATH /opt/bin:/usr/bin:/usr/sbin --setenv HOME /home/test \
+    --setenv USER test --setenv LOGNAME test --setenv LANG C.UTF-8 \
+    --setenv XDG_RUNTIME_DIR "/run/user/$uid" --setenv XDG_SESSION_TYPE x11 \
+    --setenv DISPLAY :95 --chdir /tmp -- /usr/bin/python3 -u /opt/live.py

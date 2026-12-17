@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Fetch only the pinned browser. Never install a desktop entry or a default browser.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+if [[ "$(uname -s)/$(uname -m)" != Linux/x86_64 ]]; then
+    echo "This archive is for Linux x86-64. Use browser --binary FILE instead." >&2
+    exit 1
+fi
+version=0.2.51
+sha=fa6aefa51ff6bab3ed9955c96435d95367622e8c0c9746675f9e15fbf7658a48
+dest="$root/target/ardia"
+if [[ -x "$dest/bin/ardia" && -f "$dest/.source-sha256" && "$(cat "$dest/.source-sha256")" == "$sha" ]]; then
+    echo "$dest/bin/ardia"
+    exit 0
+fi
+if [[ -e "$dest" || -L "$dest" ]]; then
+    echo "$dest already exists and does not match the expected build." >&2
+    exit 1
+fi
+mkdir -p "$root/target"
+stage=$(mktemp -d "$root/target/.fetch-ardia.XXXXXXXX")
+trap 'rm -r -- "$stage"' EXIT
+if [[ $# == 1 ]]; then
+    cp -- "$1" "$stage/archive"
+elif [[ $# == 0 ]]; then
+    curl --fail --location --proto '=https' --retry 2 -o "$stage/archive" \
+        "https://github.com/ardia-browser/ardia/releases/download/v$version/Ardia-$version-linux-x64.tar.xz"
+else
+    echo "Usage: scripts/fetch-ardia [LOCAL_ARCHIVE]" >&2
+    exit 2
+fi
+(cd "$stage" && echo "$sha  archive" | sha256sum --check -)
+tar -xJf "$stage/archive" -C "$stage" --no-same-owner
+test -x "$stage/ardia/bin/ardia"
+echo "$sha" >"$stage/ardia/.source-sha256"
+mv -T -- "$stage/ardia" "$dest"
+echo "$dest/bin/ardia"

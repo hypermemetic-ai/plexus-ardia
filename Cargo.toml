@@ -3,13 +3,18 @@ name = "plexus-ardia"
 description = "Permissioned Ardia browser control for native Plexus and Axon"
 version = "0.1.0"
 edition = "2024"
+repository = "https://github.com/hypermemetic-ai/plexus-ardia"
+readme = "README.md"
+keywords = ["plexus", "ardia", "browser", "automation", "axon"]
+categories = ["command-line-utilities", "web-programming"]
+exclude = [".hyperforge/"]
 publish = false
 
 [dependencies]
 async-stream = "0.3"
 base64 = "0.22"
 futures = "0.3"
-plexus-rpc = { path = "../plexus", features = ["tokio"] }
+plexus-rpc = { version = "=0.12.0-rc.1", features = ["tokio"] }
 rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

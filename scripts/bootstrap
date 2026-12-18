@@ -1,27 +1,5 @@
 #!/usr/bin/env bash
-# Native Plexus is a set of sibling source crates. Never change an existing checkout.
+# Retain the bootstrap entry point while using the locked registry packages.
 set -euo pipefail
-here=$(cd -- "$(dirname -- "$0")" && pwd -P)
-parent=$(cd -- "$here/../.." && pwd -P)
-source_root=${1:-https://github.com/hypermemetic-ai}
-while read -r name revision; do
-    dest="$parent/$name"
-    if [[ ! -e "$dest" ]]; then
-        origin="${source_root%/}/$name"
-        if [[ "$origin" == https://* ]]; then
-            origin+=.git
-        else
-            origin=$(cd -- "$origin" && pwd -P)
-        fi
-        git clone --quiet --no-checkout "$origin" "$dest"
-        if ! git -C "$dest" cat-file -e "$revision^{commit}" 2>/dev/null; then
-            git -C "$dest" fetch --quiet origin "$revision"
-        fi
-        git -C "$dest" checkout -q --detach "$revision"
-    fi
-    if [[ ! -f "$dest/Cargo.toml" || "$(git -C "$dest" rev-parse HEAD)" != "$revision" ]]; then
-        echo "$dest already exists. Expected $revision. Use a fresh parent directory." >&2
-        exit 1
-    fi
-    echo "$name $revision"
-done < "$here/plexus.revisions"
+cd -- "$(dirname -- "$0")/.."
+cargo fetch --locked

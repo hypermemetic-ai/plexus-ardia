@@ -2,9 +2,26 @@
 
 A Rust service for inspecting and controlling a dedicated [Ardia](https://ardia.dev/) browser over Plexus v2. Run it with Axon over stdio or mount the activation in an authenticated native host. It uses the [local control socket](https://github.com/ardia-browser/ardia/blob/v0.2.51/spec/control-socket.md) directly. It exposes 13 typed operations and opens no network listener.
 
+## Use a prebuilt adapter
+
+The [Linux x86-64 release](https://github.com/hypermemetic-ai/plexus-ardia/releases/tag/v0.1.0) provides a static adapter and a checksum. The browser and Axon are separate programs. Supply the path to an existing Ardia 0.2.51 executable. To fetch the verified browser from a source checkout, use `scripts/fetch-ardia` as shown below.
+
+```sh
+release=https://github.com/hypermemetic-ai/plexus-ardia/releases/download/v0.1.0
+archive=plexus-ardia-0.1.0-x86_64-unknown-linux-musl.tar.gz
+curl -fLO "$release/$archive"
+curl -fLO "$release/$archive.sha256"
+sha256sum -c "$archive.sha256"
+tar -xzf "$archive"
+cd plexus-ardia-0.1.0-x86_64-unknown-linux-musl
+./plexus-ardia browser --binary /absolute/path/to/ardia
+```
+
+In a second terminal in the extracted directory, run `axon -j --run ./plexus-ardia ardia status`. For the examples below, use `service=./plexus-ardia` when running the prebuilt adapter.
+
 ## Try it on Linux
 
-Use a working directory with the pinned sibling Plexus crates, a display and Axon on PATH. The tested combination is Ardia 0.2.51 for Linux x86-64, protocol 4 and Axon 0.1.1.
+Build from a source checkout with Rust, a display and Axon on PATH. The tested combination is Ardia 0.2.51 for Linux x86-64, protocol 4 and Axon 0.1.1.
 
 ```sh
 cargo build --locked --release
@@ -122,10 +139,10 @@ To add Ardia to an existing server, use `plexus_ardia::mount(&mut service, brows
 
 ## Build and check
 
-Native Plexus uses five sibling source repositories. In a fresh parent directory, put this checkout in `plexus-ardia/` and run `scripts/bootstrap` there. It uses the Git revisions recorded in `scripts/plexus.revisions`. Supply a local directory containing those repositories as its first argument for offline setup. It leaves existing checkouts alone and reports a mismatched revision.
+The release uses `plexus-rpc 0.12.0-rc.1` from crates.io. Run these commands from this repository with Rust and Cargo installed. The lockfile pins all five Plexus dependency versions.
 
 ```sh
-scripts/bootstrap
+cargo fetch --locked
 cargo fmt -p plexus-ardia --check
 cargo clippy --locked --no-deps --all-targets -- -D warnings
 cargo test --locked
